@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulasi Pantulan Bola PRO</title>
+
+<style>
+body{
+    margin:0;
+    font-family:Arial;
+    background:#0f172a;
+    color:white;
+}
+.container{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:10px;
+}
+canvas{
+    background:linear-gradient(#1e293b,#020617);
+    border-radius:12px;
+    margin-top:10px;
+}
+.controls{
+    margin-top:10px;
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    justify-content:center;
+}
+.box{
+    background:#1e293b;
+    padding:10px;
+    border-radius:10px;
+}
+button{
+    padding:8px 14px;
+    border:none;
+    border-radius:8px;
+    background:#22c55e;
+    color:white;
+    cursor:pointer;
+}
+.info{
+    margin-top:10px;
+    background:#1e293b;
+    padding:10px;
+    border-radius:10px;
+    font-size:14px;
+}
+</style>
+
+</head>
+<body>
+
+<div class="container">
+<h2>Simulasi TUMBUKAN Bola Jatuh</h2>
+
+<canvas id="canvas" width="400" height="500"></canvas>
+<canvas id="graph" width="400" height="200"></canvas>
+
+<div class="controls">
+<div class="box">
+Ketinggian (m)<br>
+<input type="range" id="height" min="1" max="10" step="0.5" value="5">
+<span id="hVal">5</span>
+</div>
+
+<div class="box">
+Restitusi (e)<br>
+<input type="range" id="e" min="0" max="1" step="0.05" value="0.8">
+<span id="eVal">0.8</span>
+</div>
+
+<div class="box">
+<button onclick="startSim()">Mulai</button>
+<button onclick="resetSim()">Reset</button>
+</div>
+</div>
+
+<div class="info" id="info"></div>
+
+<p style="font-size:12px;opacity:0.6;">
+© Dwi Yono, S.Pd - Guru SMAN 1 Karanganyar
+</p>
+
+</div>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const gCanvas = document.getElementById("graph");
+const gctx = gCanvas.getContext("2d");
+
+let h0 = 5;
+let e = 0.8;
+let g = 9.8;
+let scale = 40;
+
+let y, v;
+let running = false;
+
+let heights = [];
+let bounceCount = 0;
+
+const groundY = canvas.height - 20;
+
+// slider
+const heightSlider = document.getElementById("height");
+const eSlider = document.getElementById("e");
+
+heightSlider.oninput = () => {
+    h0 = parseFloat(heightSlider.value);
+    document.getElementById("hVal").innerText = h0;
+};
+
+eSlider.oninput = () => {
+    e = parseFloat(eSlider.value);
+    document.getElementById("eVal").innerText = e;
+};
+
+function startSim(){
+    resetSim();
+    running = true;
+    animate();
+}
+
+function resetSim(){
+    y = groundY - h0 * scale;
+    v = 0;
+    heights = [h0];
+    bounceCount = 0;
+    running = false;
+    draw();
+    drawGraph();
+    updateInfo();
+}
+
+function animate(){
+    if(!running) return;
+
+    let dt = 0.016;
+
+    v += g * dt * scale;
+    y += v * dt;
+
+    if(y >= groundY - 15){
+        y = groundY - 15;
+        v = -v * e;
+
+        // stop kalau energi kecil
+        if(Math.abs(v) < 0.5){
+            running = false;
+            return;
+        }
+
+        bounceCount++;
+
+        let newH = heights[heights.length-1] * e * e;
+
+        // stop kalau tinggi sangat kecil
+        if(newH < 0.01){
+            running = false;
+            return;
+        }
+
+        heights.push(newH);
+    }
+
+    draw();
+    drawGraph();
+    updateInfo();
+
+    requestAnimationFrame(animate);
+}
+
+function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // lantai
+    ctx.fillStyle="#334155";
+    ctx.fillRect(0, groundY, canvas.width, 20);
+
+    // bola
+    ctx.beginPath();
+    ctx.arc(200, y, 15, 0, Math.PI*2);
+    ctx.fillStyle="#38bdf8";
+    ctx.fill();
+
+    // skala
+    ctx.fillStyle="white";
+    for(let i=0;i<=10;i++){
+        let yy = groundY - i*scale;
+        ctx.fillRect(10, yy, 5, 1);
+        ctx.fillText(i+"m", 20, yy+4);
+    }
+}
+
+function drawGraph(){
+    gctx.clearRect(0,0,gCanvas.width,gCanvas.height);
+
+    gctx.beginPath();
+    heights.forEach((h,i)=>{
+        let x = i*30 + 20;
+        let yG = gCanvas.height - h*15;
+        if(i===0) gctx.moveTo(x,yG);
+        else gctx.lineTo(x,yG);
+    });
+    gctx.strokeStyle="#22c55e";
+    gctx.stroke();
+
+    heights.forEach((h,i)=>{
+        let x = i*30 + 20;
+        let yG = gCanvas.height - h*15;
+        gctx.beginPath();
+        gctx.arc(x,yG,3,0,Math.PI*2);
+        gctx.fillStyle="#22c55e";
+        gctx.fill();
+    });
+}
+
+function updateInfo(){
+    let txt = "<b>Tinggi pantulan:</b><br>";
+    heights.forEach((h,i)=>{
+        txt += `h${i} = ${h.toFixed(2)} m<br>`;
+    });
+
+    txt += "<br>Model: hₙ = h₀ e^(2n)";
+
+    document.getElementById("info").innerHTML = txt;
+}
+
+resetSim();
+</script>
+
+</body>
+</html>
